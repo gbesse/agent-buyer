@@ -20,7 +20,15 @@ export function compare(sku, quantity, observations) {
     throw new Error("invalid_request");
   const offers = observations.map(({ merchant, data, error }) => {
     if (error) return { merchant, status: "unavailable", reason: error };
-    const product = data?.products?.find((p) => p.sku === sku);
+    const products = data?.products;
+    if (products !== undefined && (!Array.isArray(products) || products.length > 10000)) {
+      return { merchant, status: "invalid_catalog", reason: "invalid_product_list" };
+    }
+    const matches = (products ?? []).filter((p) => p?.sku === sku);
+    if (matches.length > 1) {
+      return { merchant, status: "invalid_catalog", reason: "ambiguous_sku" };
+    }
+    const product = matches[0];
     if (!product) return { merchant, status: "missing" };
     try {
       const unitCents = cents(product.price);
